@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.x7b.engine.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["MinecraftClientMixin", "InGameHudMixin"],
+  "client": ["MinecraftClientMixin", "InGameHudMixin", "WorldRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

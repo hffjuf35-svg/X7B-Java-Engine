@@ -6,7 +6,9 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 public final class Session {
-    private static final boolean SMART = Boolean.getBoolean("x7b.smart");
+    private static final boolean SMART = Boolean.parseBoolean(System.getProperty(
+            "x7b.smart", Boolean.toString(isAndroidLauncher())));
+    private static final boolean ENTITY_SCALING = Boolean.parseBoolean(System.getProperty("x7b.entities", "true"));
     private static final boolean OVERLAY = Boolean.getBoolean("x7b.overlay");
     private static final String TELEMETRY_PATH = System.getProperty("x7b.telemetry", "");
     private static final String MEMORY_PATH = System.getProperty("x7b.memory", "");
@@ -26,6 +28,15 @@ public final class Session {
     private static boolean active;
 
     private Session() {}
+
+    private static boolean isAndroidLauncher() {
+        return System.getenv("POJAV_NATIVEDIR") != null || System.getenv("POJAV_RENDERER") != null
+                || System.getenv("AMETHYST_RENDERER") != null;
+    }
+
+    public static double entityDistanceScale(double vanillaScale) {
+        return SMART && ENTITY_SCALING && active ? vanillaScale * BUDGET.entityDistanceScale() : vanillaScale;
+    }
 
     public static void frame(boolean processingWorld, boolean paused) {
         if (!SMART && !OVERLAY) return;
@@ -65,9 +76,9 @@ public final class Session {
             if (snapshot.samples() >= 60 && now - lastBenchmark >= 10_000_000_000L) {
                 lastBenchmark = now;
                 LOG.log(System.Logger.Level.INFO,
-                        String.format(Locale.ROOT, "X7B_SAMPLE fps=%.2f low=%.2f p95_ms=%.2f heap_mib=%d thermal=%d cap=%d pss_mib=%d native_mib=%d low_memory=%d",
+                        String.format(Locale.ROOT, "X7B_SAMPLE fps=%.2f low=%.2f p95_ms=%.2f heap_mib=%d thermal=%d cap=%d pss_mib=%d native_mib=%d low_memory=%d entity_distance=%.2f",
                                 snapshot.fps(), snapshot.lowFps(), snapshot.p95Ms(), heap, thermal, cap,
-                                memory.pssMiB, memory.nativeMiB, memory.low));
+                                memory.pssMiB, memory.nativeMiB, memory.low, entityDistanceScale(1.0)));
             }
         }
     }

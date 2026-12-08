@@ -35,7 +35,23 @@ public final class PerformanceTest {
         paused.suspend();
         check(paused.update(75_000_000_000L, 1, cool, 60) == 30, "pause cannot age thermal recovery");
         check(paused.update(120_000_000_000L, 1, cool, 60) == 45, "gradual recovery after resume");
-        System.out.println("14 performance checks passed");
+        FrameBudget portable = new FrameBudget();
+        FrameTimes.Snapshot overloaded = new FrameTimes.Snapshot(100, 22, 17, 45, 52);
+        check(portable.update(1_000_000_000L, -1, overloaded, 30) == 30
+                && portable.entityDistanceScale() == 1.0, "portable warm-up");
+        check(portable.update(9_000_000_000L, -1, overloaded, 30) == 30
+                && portable.entityDistanceScale() == 0.85, "entity scaling at a fixed FPS cap");
+        portable.update(10_000_000_000L, -1, overloaded, 30);
+        check(portable.update(18_000_000_000L, -1, overloaded, 30) == 30
+                && portable.entityDistanceScale() == 0.70, "staged entity scaling");
+        portable.update(19_000_000_000L, -1, cool, 30);
+        check(portable.update(64_000_000_000L, -1, cool, 30) == 30
+                && portable.entityDistanceScale() == 0.70, "conservative recovery without thermals");
+        check(portable.update(94_000_000_000L, -1, cool, 30) == 30
+                && portable.entityDistanceScale() == 0.85, "portable recovery step");
+        check(portable.update(95_000_000_000L, 3, cool, 30) == 30
+                && portable.entityDistanceScale() == 0.70, "thermal override");
+        System.out.println("20 performance checks passed");
     }
 
     private static void check(boolean condition, String description) {

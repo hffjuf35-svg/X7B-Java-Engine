@@ -54,6 +54,12 @@ jobs:
           asset_dir=app_pojavlauncher/src/main/assets/x7b
           cp x7b-engine/build/libs/x7b-performance-engine-0.1.0.jar "$asset_dir/"
           sha256sum "$asset_dir/x7b-performance-engine-0.1.0.jar" | cut -d ' ' -f 1 > "$asset_dir/x7b-performance-engine-0.1.0.jar.sha256"
+      - name: Upload standalone Fabric mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: X7B-Performance-Engine-Fabric-1.20.1
+          path: x7b-engine/build/libs/x7b-performance-engine-0.1.0.jar
+          if-no-files-found: error
       - name: Build Android ARM64 debug APK
         run: |
           bash scripts/languagelist_updater.sh
