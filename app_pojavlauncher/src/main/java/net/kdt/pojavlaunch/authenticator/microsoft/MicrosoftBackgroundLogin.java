@@ -36,7 +36,9 @@ import java.util.Map;
 /** Allow to perform a background login on a given account */
 // TODO handle connection errors !
 public class MicrosoftBackgroundLogin {
-    private static final String authTokenUrl = "https://login.live.com/oauth20_token.srf";
+    private static final String authTokenUrl = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
+    public static final String OAUTH_REDIRECT = "https://login.microsoftonline.com/common/oauth2/nativeclient";
+    public static final String OAUTH_SCOPE = "XboxLive.signin offline_access";
     private static final String xblAuthUrl = "https://user.auth.xboxlive.com/user/authenticate";
     private static final String xstsAuthUrl = "https://xsts.auth.xboxlive.com/xsts/authorize";
     private static final String mcLoginUrl = "https://api.minecraftservices.com/authentication/login_with_xbox";
@@ -45,6 +47,7 @@ public class MicrosoftBackgroundLogin {
 
     private final boolean mIsRefresh;
     private final String mAuthCode;
+    private final String mVerifier;
     private static final Map<Long, Integer> XSTS_ERRORS;
     static {
         XSTS_ERRORS = new ArrayMap<>();
@@ -64,8 +67,13 @@ public class MicrosoftBackgroundLogin {
     public long expiresAt;
 
     public MicrosoftBackgroundLogin(boolean isRefresh, String authCode){
+        this(isRefresh, authCode, null);
+    }
+
+    public MicrosoftBackgroundLogin(boolean isRefresh, String authCode, String verifier) {
         mIsRefresh = isRefresh;
         mAuthCode = authCode;
+        mVerifier = verifier;
     }
 
     /** Performs a full login, calling back listeners appropriately  */
@@ -113,7 +121,7 @@ public class MicrosoftBackgroundLogin {
                 }
 
             }catch (Exception e){
-                Log.e("MicroAuth", "Exception thrown during authentication", e);
+                Log.w("MicroAuth", "Authentication failed: " + e.getClass().getSimpleName());
                 if(errorListener != null)
                     Tools.runOnUiThread(() -> errorListener.onLoginError(e));
             }
@@ -123,19 +131,17 @@ public class MicrosoftBackgroundLogin {
 
     public String acquireAccessToken(boolean isRefresh, String authcode) throws IOException, JSONException {
         URL url = new URL(authTokenUrl);
-        Log.i("MicrosoftLogin", "isRefresh=" + isRefresh + ", authCode= "+authcode);
-
+        String clientId = net.kdt.pojavlaunch.BuildConfig.X7B_MICROSOFT_CLIENT_ID;
+        if (clientId.isEmpty()) throw new PresentedException(R.string.x7b_microsoft_unconfigured);
+        if (!isRefresh && (mVerifier == null || authcode == null)) throw new IOException("Missing OAuth response");
         String formData = convertToFormData(
-                "client_id", "00000000402b5328",
+                "client_id", clientId,
                 isRefresh ? "refresh_token" : "code", authcode,
                 "grant_type", isRefresh ? "refresh_token" : "authorization_code",
-                "redirect_url", "https://login.live.com/oauth20_desktop.srf",
-                "scope", "service::user.auth.xboxlive.com::MBI_SSL"
+                "redirect_uri", OAUTH_REDIRECT,
+                "scope", OAUTH_SCOPE
         );
-
-        Log.i("MicroAuth", formData);
-
-        //да пошла yf[eq1 она ваша джава 11
+        if (!isRefresh) formData += "&" + convertToFormData("code_verifier", mVerifier);
         HttpURLConnection conn = (HttpURLConnection)url.openConnection();
         conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
         conn.setRequestProperty("charset", "utf-8");
@@ -152,7 +158,6 @@ public class MicrosoftBackgroundLogin {
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             msRefreshToken = jo.getString("refresh_token");
             conn.disconnect();
-            Log.i("MicrosoftLogin","Acess Token = " + jo.getString("access_token"));
             return jo.getString("access_token");
             //acquireXBLToken(jo.getString("access_token"));
         }else{
@@ -167,7 +172,7 @@ public class MicrosoftBackgroundLogin {
         JSONObject properties = new JSONObject();
         properties.put("AuthMethod", "RPS");
         properties.put("SiteName", "user.auth.xboxlive.com");
-        properties.put("RpsTicket", accessToken);
+        properties.put("RpsTicket", "d=" + accessToken);
         data.put("Properties",properties);
         data.put("RelyingParty", "http://auth.xboxlive.com");
         data.put("TokenType", "JWT");
@@ -183,7 +188,6 @@ public class MicrosoftBackgroundLogin {
         if(conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             conn.disconnect();
-            Log.i("MicrosoftLogin","Xbl Token = "+jo.getString("Token"));
             return jo.getString("Token");
             //acquireXsts(jo.getString("Token"));
         }else{
@@ -204,7 +208,6 @@ public class MicrosoftBackgroundLogin {
         data.put("TokenType", "JWT");
 
         String req = data.toString();
-        Log.i("MicroAuth", req);
         HttpURLConnection conn = (HttpURLConnection)url.openConnection();
         setCommonProperties(conn, req);
         Log.i("MicroAuth", conn.getRequestMethod());
@@ -219,7 +222,6 @@ public class MicrosoftBackgroundLogin {
             String uhs = jo.getJSONObject("DisplayClaims").getJSONArray("xui").getJSONObject(0).getString("uhs");
             String token = jo.getString("Token");
             conn.disconnect();
-            Log.i("MicrosoftLogin","Xbl Xsts = " + token + "; Uhs = " + uhs);
             return new String[]{uhs, token};
             //acquireMinecraftToken(uhs,jo.getString("Token"));
         }else if(conn.getResponseCode() == 401) {
@@ -255,7 +257,6 @@ public class MicrosoftBackgroundLogin {
             expiresAt = System.currentTimeMillis() + 86400000;
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             conn.disconnect();
-            Log.i("MicrosoftLogin","MC token: "+jo.getString("access_token"));
             mcToken = jo.getString("access_token");
             //checkMcProfile(jo.getString("access_token"));
             return jo.getString("access_token");
@@ -341,7 +342,6 @@ public class MicrosoftBackgroundLogin {
             if(conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
                 String s= Tools.read(conn.getInputStream());
                 conn.disconnect();
-                Log.i("MicrosoftLogin","profile:" + s);
                 JSONObject jsonObject = new JSONObject(s);
                 String name = (String) jsonObject.get("name");
                 String uuid = (String) jsonObject.get("id");
@@ -350,8 +350,6 @@ public class MicrosoftBackgroundLogin {
                 );
                 doesOwnGame = true;
                 hasProfile = true;
-                Log.i("MicrosoftLogin","UserName = " + name);
-                Log.i("MicrosoftLogin","Uuid Minecraft = " + uuidDashes);
                 mcName = name;
                 mcUuid = uuidDashes;
                 break;
@@ -415,6 +413,6 @@ public class MicrosoftBackgroundLogin {
         if(conn.getResponseCode() == 429) {
             return new PresentedException(R.string.microsoft_login_retry_later);
         }
-        return new RuntimeException(conn.getResponseMessage());
+        return new RuntimeException("Microsoft/Xbox authentication HTTP " + conn.getResponseCode());
     }
 }
