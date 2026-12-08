@@ -17,4 +17,8 @@
         <item>Benchmark overlay and local samples</item>
         <item>Replace existing graphics and simulation settings with the selected preset</item>
     </string-array>
+    <string name="x7b_login_invalid_response">Microsoft sign-in returned an incomplete or invalid response. Start sign-in again.</string>
+    <string name="x7b_login_network_error">Microsoft sign-in could not reach the server. Check your connection and try again.</string>
+    <string name="x7b_login_retry">Try again</string>
+    <string name="x7b_minecraft_services_denied">Minecraft Services denied the sign-in request. Check that this launcher has an approved Microsoft application ID.</string>
 </resources>

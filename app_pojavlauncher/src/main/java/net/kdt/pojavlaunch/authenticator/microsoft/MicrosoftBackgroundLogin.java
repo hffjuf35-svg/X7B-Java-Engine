@@ -112,18 +112,20 @@ public class MicrosoftBackgroundLogin {
                 acc.isMicrosoft = true;
                 acc.msaRefreshToken = msRefreshToken;
                 acc.expiresAt = expiresAt;
-                acc.updateSkinFace();
                 acc.save();
 
                 if(doneListener != null) {
                     MinecraftAccount finalAcc = acc;
                     Tools.runOnUiThread(() -> doneListener.onLoginDone(finalAcc));
                 }
+                if (hasProfile) sExecutorService.execute(acc::updateSkinFace);
 
             }catch (Exception e){
                 Log.w("MicroAuth", "Authentication failed: " + e.getClass().getSimpleName());
                 if(errorListener != null)
-                    Tools.runOnUiThread(() -> errorListener.onLoginError(e));
+                    Tools.runOnUiThread(() -> errorListener.onLoginError(
+                            e instanceof java.net.SocketTimeoutException
+                                    ? new PresentedException(R.string.x7b_login_network_error) : e));
             }
             ProgressLayout.clearProgress(ProgressLayout.AUTHENTICATE_MICROSOFT);
         });
@@ -142,7 +144,7 @@ public class MicrosoftBackgroundLogin {
                 "scope", OAUTH_SCOPE
         );
         if (!isRefresh) formData += "&" + convertToFormData("code_verifier", mVerifier);
-        HttpURLConnection conn = (HttpURLConnection)url.openConnection();
+        HttpURLConnection conn = openAuthConnection(url);
         conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
         conn.setRequestProperty("charset", "utf-8");
         conn.setRequestProperty("Content-Length", Integer.toString(formData.getBytes(StandardCharsets.UTF_8).length));
@@ -178,7 +180,7 @@ public class MicrosoftBackgroundLogin {
         data.put("TokenType", "JWT");
 
         String req = data.toString();
-        HttpURLConnection conn = (HttpURLConnection)url.openConnection();
+        HttpURLConnection conn = openAuthConnection(url);
         setCommonProperties(conn, req);
         conn.connect();
 
@@ -208,7 +210,7 @@ public class MicrosoftBackgroundLogin {
         data.put("TokenType", "JWT");
 
         String req = data.toString();
-        HttpURLConnection conn = (HttpURLConnection)url.openConnection();
+        HttpURLConnection conn = openAuthConnection(url);
         setCommonProperties(conn, req);
         Log.i("MicroAuth", conn.getRequestMethod());
         conn.connect();
@@ -226,13 +228,14 @@ public class MicrosoftBackgroundLogin {
             //acquireMinecraftToken(uhs,jo.getString("Token"));
         }else if(conn.getResponseCode() == 401) {
             String responseContents = Tools.read(conn.getErrorStream());
+            conn.disconnect();
             JSONObject jo = new JSONObject(responseContents);
             long xerr = jo.optLong("XErr", -1);
             Integer locale_id = XSTS_ERRORS.get(xerr);
             if(locale_id != null) {
-                throw new PresentedException(new RuntimeException(responseContents), locale_id);
+                throw new PresentedException(locale_id);
             }
-            throw new PresentedException(new RuntimeException(responseContents), R.string.xerr_unknown, xerr);
+            throw new PresentedException(R.string.xerr_unknown, xerr);
         }else{
             throw getResponseThrowable(conn);
         }
@@ -245,7 +248,7 @@ public class MicrosoftBackgroundLogin {
         data.put("identityToken", "XBL3.0 x=" + xblUhs + ";" + xblXsts);
 
         String req = data.toString();
-        HttpURLConnection conn = (HttpURLConnection)url.openConnection();
+        HttpURLConnection conn = openAuthConnection(url);
         setCommonProperties(conn, req);
         conn.connect();
 
@@ -274,7 +277,7 @@ public class MicrosoftBackgroundLogin {
         // For some reason, minecraftservices APIs are significantly more unreliable
         // Automatically retry because the user gets annoyed when they have to log in again
         for (int retryCount = 0; retryCount < 5; ++retryCount) {
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            HttpURLConnection conn = openAuthConnection(url);
             conn.setRequestProperty("Authorization", "Bearer " + mcAccessToken);
             conn.setUseCaches(false);
             conn.connect();
@@ -285,6 +288,7 @@ public class MicrosoftBackgroundLogin {
             } else if (retryCount == 4) {
                 throw getResponseThrowable(conn);
             }
+            conn.disconnect();
             try { Thread.sleep(500L * (1L << retryCount)); // 0.5s, 1s, 2s, 4s, 8s
             } catch (InterruptedException ignored) {}
         }
@@ -334,7 +338,7 @@ public class MicrosoftBackgroundLogin {
         // For some reason, minecraftservices APIs are significantly more unreliable
         // Automatically retry because the user gets annoyed when they have to log in again
         for (int retryCount = 0; retryCount < 5; ++retryCount) {
-            HttpURLConnection conn = (HttpURLConnection)url.openConnection();
+            HttpURLConnection conn = openAuthConnection(url);
             conn.setRequestProperty("Authorization", "Bearer " + mcAccessToken);
             conn.setUseCaches(false);
             conn.connect();
@@ -355,6 +359,7 @@ public class MicrosoftBackgroundLogin {
                 break;
             } else if (conn.getResponseCode() == 404){
                 Log.i("MicrosoftLogin","It seems that this Microsoft Account does not have a Minecraft profile, checking for ownership.");
+                conn.disconnect();
                 hasProfile = false;
                 break;
             } else if (conn.getResponseCode() == 401){
@@ -363,6 +368,7 @@ public class MicrosoftBackgroundLogin {
             } else if (retryCount == 4) {
                 throw getResponseThrowable(conn);
             }
+            conn.disconnect();
             try { Thread.sleep(500L * (1L << retryCount)); // 0.5s, 1s, 2s, 4s, 8s
             } catch (InterruptedException ignored) {}
         }
@@ -408,11 +414,24 @@ public class MicrosoftBackgroundLogin {
         return builder.toString();
     }
 
+    private static HttpURLConnection openAuthConnection(URL url) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setConnectTimeout(15_000);
+        conn.setReadTimeout(20_000);
+        conn.setInstanceFollowRedirects(false);
+        return conn;
+    }
+
     private RuntimeException getResponseThrowable(HttpURLConnection conn) throws IOException {
-        Log.i("MicrosoftLogin", "Error code: " + conn.getResponseCode() + ": " + conn.getResponseMessage());
-        if(conn.getResponseCode() == 429) {
-            return new PresentedException(R.string.microsoft_login_retry_later);
+        int status = conn.getResponseCode();
+        String host = conn.getURL().getHost();
+        conn.disconnect();
+        Log.i("MicrosoftLogin", "Authentication HTTP " + status + " from " + host);
+        if (status == 429) return new PresentedException(R.string.microsoft_login_retry_later);
+        if (status == 403 && "api.minecraftservices.com".equals(host)
+                && "/authentication/login_with_xbox".equals(conn.getURL().getPath())) {
+            return new PresentedException(R.string.x7b_minecraft_services_denied);
         }
-        return new RuntimeException("Microsoft/Xbox authentication HTTP " + conn.getResponseCode());
+        return new RuntimeException("Authentication HTTP " + status + " from " + host);
     }
 }

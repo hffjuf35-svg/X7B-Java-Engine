@@ -1,7 +1,6 @@
 package net.kdt.pojavlaunch.fragments;
 
 import android.annotation.SuppressLint;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -15,12 +14,15 @@ import net.kdt.pojavlaunch.authenticator.microsoft.MicrosoftBackgroundLogin;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import net.kdt.pojavlaunch.R;
@@ -62,7 +64,14 @@ public class MicrosoftLoginFragment extends Fragment {
 
     private void startNewSession() {
         if (BuildConfig.X7B_MICROSOFT_CLIENT_ID.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.x7b_microsoft_unconfigured, Toast.LENGTH_LONG).show();
+            mWebview.post(() -> {
+                if (!isAdded() || getView() == null) return;
+                new AlertDialog.Builder(requireContext())
+                        .setMessage(R.string.x7b_microsoft_unconfigured)
+                        .setPositiveButton(android.R.string.ok, (dialog, which) -> Tools.backToMainMenu(requireActivity()))
+                        .setOnCancelListener(dialog -> Tools.backToMainMenu(requireActivity()))
+                        .show();
+            });
             return;
         }
         oauthState = randomUrlSafe();
@@ -138,8 +147,17 @@ public class MicrosoftLoginFragment extends Fragment {
     class WebViewTrackClient extends WebViewClient {
 
         @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return request.isForMainFrame() && handleRedirect(request.getUrl());
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, String url) {
-            Uri callback = Uri.parse(url);
+            return handleRedirect(Uri.parse(url));
+        }
+
+        private boolean handleRedirect(Uri callback) {
+            if (!isAdded()) return false;
             Uri redirect = Uri.parse(MicrosoftBackgroundLogin.OAUTH_REDIRECT);
             if ("https".equals(callback.getScheme()) && redirect.getAuthority().equals(callback.getAuthority())
                     && redirect.getPath().equals(callback.getPath())) {
@@ -154,27 +172,28 @@ public class MicrosoftLoginFragment extends Fragment {
                             .appendQueryParameter("code", code)
                             .appendQueryParameter("verifier", oneUseVerifier).build());
                     Tools.backToMainMenu(requireActivity());
+                } else if (oauthState != null && oauthState.equals(callback.getQueryParameter("state"))
+                        && "access_denied".equals(callback.getQueryParameter("error"))) {
+                    oauthState = null;
+                    verifier = null;
+                    Tools.backToMainMenu(requireActivity());
                 } else {
-                    Toast.makeText(view.getContext(), R.string.global_error, Toast.LENGTH_LONG).show();
+                    Toast.makeText(requireContext(), R.string.x7b_login_invalid_response, Toast.LENGTH_LONG).show();
                 }
                 return true;
             }
-
-            // Sometimes, the user just clicked cancel
-            if(url.contains("res=cancel")){
-                requireActivity().onBackPressed();
-                return true;
-            }
-
-
-            return super.shouldOverrideUrlLoading(view, url);
+            return false;
         }
 
         @Override
-        public void onPageStarted(WebView view, String url, Bitmap favicon) {}
-
-        @Override
-        public void onPageFinished(WebView view, String url) {}
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (!request.isForMainFrame() || !isAdded()) return;
+            new AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.x7b_login_network_error)
+                    .setPositiveButton(R.string.x7b_login_retry, (dialog, which) -> startNewSession())
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> Tools.backToMainMenu(requireActivity()))
+                    .show();
+        }
     }
 
 

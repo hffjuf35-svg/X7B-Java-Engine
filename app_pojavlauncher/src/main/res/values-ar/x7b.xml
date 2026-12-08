@@ -17,4 +17,8 @@
         <item>إظهار قياسات الأداء وتسجيلها محليًا</item>
         <item>تطبيق إعدادات الرسومات والمحاكاة المختارة على الملف الحالي</item>
     </string-array>
+    <string name="x7b_login_invalid_response">رد تسجيل الدخول من مايكروسوفت غير مكتمل أو غير صالح. ابدأ تسجيل الدخول من جديد.</string>
+    <string name="x7b_login_network_error">تعذّر الوصول إلى خادم تسجيل الدخول. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="x7b_login_retry">حاول مرة أخرى</string>
+    <string name="x7b_minecraft_services_denied">رفضت خدمات ماينكرافت طلب الدخول. تحقق من أن معرّف تطبيق اللانشر مصرح له.</string>
 </resources>

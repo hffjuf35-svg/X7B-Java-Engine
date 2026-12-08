@@ -9,3 +9,4 @@
 - Add ARM64 APK CI with signature, ABI, payload and checksum verification. Device performance is pending measurement.
 - Keep paused time out of Smart Mode's load and thermal recovery timers.
 - Add a local benchmark summary for FPS, frame time, memory and thermal measurements.
+- Explain missing Microsoft configuration before returning to the launcher, surface connection failures with retry, and stop waiting indefinitely for OAuth and Minecraft services. Profile image downloads run after a successful sign-in.
