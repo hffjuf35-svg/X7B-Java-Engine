@@ -7,3 +7,5 @@
 - Add a client-only Mixin engine with a bounded frame-time sampler, logging, and thermal-aware FPS caps.
 - Use an independent Android package and require a project-specific Microsoft OAuth client. Keep the upstream Xbox and Minecraft account checks.
 - Add ARM64 APK CI with signature, ABI, payload and checksum verification. Device performance is pending measurement.
+- Keep paused time out of Smart Mode's load and thermal recovery timers.
+- Add a local benchmark summary for FPS, frame time, memory and thermal measurements.

@@ -25,7 +25,17 @@ public final class PerformanceTest {
         check(policy.update(55_000_000_000L, 1, cool, 60) == 45, "gradual recovery");
         check(policy.update(56_000_000_000L, -1, cool, 20) == 20, "preserve user limit");
         check(policy.update(100_000_000_000L, 3, cool, 20) == 20, "thermal and user limit");
-        System.out.println("10 performance checks passed");
+        FrameBudget paused = new FrameBudget();
+        paused.update(1_000_000_000L, 0, slow, 60);
+        paused.suspend();
+        check(paused.update(15_000_000_000L, 0, slow, 60) == 60, "pause cannot age load threshold");
+        check(paused.update(23_000_000_000L, 0, slow, 60) == 45, "load lowers limit after play resumes");
+        paused.update(24_000_000_000L, 3, slow, 60);
+        paused.update(25_000_000_000L, 1, cool, 60);
+        paused.suspend();
+        check(paused.update(75_000_000_000L, 1, cool, 60) == 30, "pause cannot age thermal recovery");
+        check(paused.update(120_000_000_000L, 1, cool, 60) == 45, "gradual recovery after resume");
+        System.out.println("14 performance checks passed");
     }
 
     private static void check(boolean condition, String description) {

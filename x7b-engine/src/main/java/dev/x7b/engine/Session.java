@@ -30,8 +30,13 @@ public final class Session {
     public static void frame(boolean processingWorld, boolean paused) {
         if (!SMART && !OVERLAY) return;
         if (!processingWorld || paused) {
-            active = false;
-            TIMES.reset();
+            if (active) {
+                active = false;
+                TIMES.reset();
+                BUDGET.suspend();
+                status = "";
+                memoryStatus = "";
+            }
             return;
         }
         long now = System.nanoTime();

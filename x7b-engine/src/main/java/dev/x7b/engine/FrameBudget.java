@@ -7,12 +7,17 @@ public final class FrameBudget {
     private long raiseSince = -1;
     private int limitedFps = 60;
 
+    public void suspend() {
+        lowerSince = -1;
+        raiseSince = -1;
+    }
+
     public int update(long now, int thermal, FrameTimes.Snapshot frames, int userLimit) {
         int requested = Math.max(10, userLimit);
         int maximum = Math.min(60, requested);
         if (thermal >= 3) {
             limitedFps = Math.min(limitedFps, 30);
-            lowerSince = raiseSince = -1;
+            suspend();
             return Math.min(requested, limitedFps);
         }
         if (thermal == 2) limitedFps = Math.min(limitedFps, 45);
