@@ -150,7 +150,9 @@ public final class X7BProfile {
         values.put("biomeBlendRadius", "0");
         values.put("mipmapLevels", Integer.toString(mode.mipmap));
         StringBuilder output = new StringBuilder();
-        values.forEach((key, value) -> output.append(key).append(':').append(value).append('\n'));
+        for (java.util.Map.Entry<String, String> option : values.entrySet()) {
+            output.append(option.getKey()).append(':').append(option.getValue()).append('\n');
+        }
         AtomicFile atomic = new AtomicFile(options);
         FileOutputStream stream = atomic.startWrite();
         try {
