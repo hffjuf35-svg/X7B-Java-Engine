@@ -103,6 +103,14 @@ public class MinecraftDownloader {
                         if (providedJsonFile.length() == 0 || vanillaJsonFile.exists() && vanillaJsonFile.length() == 0){
                             throw new RuntimeException("Minecraft "+versionMessage+ " is needed by " +realVersion); }
 
+                        if (net.kdt.pojavlaunch.x7b.X7BProfile.VERSION.equals(realVersion)) {
+                            File clientJar = new File(Tools.DIR_HOME_VERSION, "1.20.1/1.20.1.jar");
+                            if (!vanillaJsonFile.isFile() || !clientJar.isFile() || clientJar.length() == 0
+                                    || net.kdt.pojavlaunch.multirt.MultiRTUtils.getExactJreName(17) == null) {
+                                throw new IOException("Complete the first X7B launch with your Microsoft account and an internet connection");
+                            }
+                        }
+
                         listener.onDownloadDone();
                     } catch (Exception e) {
                         String tryagain = !isOnline ? "Please ensure you have an internet connection" : "Please try again on your Microsoft Account";

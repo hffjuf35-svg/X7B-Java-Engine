@@ -79,6 +79,7 @@ import net.kdt.pojavlaunch.value.MinecraftAccount;
 import net.kdt.pojavlaunch.value.MinecraftLibraryArtifact;
 import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles;
 import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;
+import net.kdt.pojavlaunch.x7b.X7BProfile;
 
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.IOUtils;
@@ -427,10 +428,11 @@ public final class Tools {
         }
         LauncherProfiles.load();
         File gamedir = Tools.getGameDirPath(minecraftProfile);
-        boolean x7bProfile = net.kdt.pojavlaunch.x7b.X7BProfile.matches(minecraftProfile);
-        if (x7bProfile && (minecraftAccount == null || !minecraftAccount.isMicrosoft
-                || minecraftAccount.isLocal() || minecraftAccount.isDemo())) {
-            throw new IllegalStateException(activity.getString(R.string.feature_requires_java_account));
+        boolean x7bProfile = X7BProfile.matches(minecraftProfile);
+        boolean x7bLocal = x7bProfile && minecraftAccount != null && minecraftAccount.isLocal();
+        if (x7bProfile && !X7BProfile.isVerifiedOwner(minecraftAccount)
+                && !(x7bLocal && X7BProfile.hasVerifiedOwner())) {
+            throw new IllegalStateException(activity.getString(R.string.x7b_local_requires_owner));
         }
         startControllableMitigation(activity, gamedir);
         startOldLegacy4JMitigation(activity, gamedir);
@@ -457,7 +459,7 @@ public final class Tools {
 
         // Pre-process specific files
         disableSplash(gamedir);
-        String[] launchArgs = getMinecraftClientArgs(minecraftAccount, versionInfo, gamedir);
+        String[] launchArgs = getMinecraftClientArgs(minecraftAccount, versionInfo, gamedir, x7bLocal);
 
         // Select the appropriate openGL version
         OldVersionsUtils.selectOpenGlVersion(versionInfo);
@@ -820,6 +822,11 @@ public final class Tools {
     }
 
     public static String[] getMinecraftClientArgs(MinecraftAccount profile, JMinecraftVersionList.Version versionInfo, File gameDir) {
+        return getMinecraftClientArgs(profile, versionInfo, gameDir, false);
+    }
+
+    private static String[] getMinecraftClientArgs(MinecraftAccount profile, JMinecraftVersionList.Version versionInfo,
+                                                   File gameDir, boolean localSingleplayer) {
         String username = profile.username.replace("Demo.", "");
         String versionName = versionInfo.id;
         if (versionInfo.inheritsFrom != null) {
@@ -844,8 +851,12 @@ public final class Tools {
         varArgMap.put("auth_session", profile.accessToken); // For legacy versions of MC
         varArgMap.put("auth_access_token", profile.accessToken);
         varArgMap.put("auth_player_name", username);
-        varArgMap.put("auth_uuid", profile.profileId.replace("-", ""));
-        varArgMap.put("auth_xuid", profile.xuid);
+        String profileId = localSingleplayer
+                ? java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + username)
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString()
+                : profile.profileId;
+        varArgMap.put("auth_uuid", profileId.replace("-", ""));
+        varArgMap.put("auth_xuid", localSingleplayer ? "0" : profile.xuid);
         varArgMap.put("assets_root", Tools.ASSETS_PATH);
         varArgMap.put("assets_index_name", versionInfo.assets);
         varArgMap.put("game_assets", Tools.ASSETS_PATH);
@@ -869,7 +880,8 @@ public final class Tools {
                 fromStringArray(minecraftArgs.toArray(new String[0])):
                 versionInfo.minecraftArguments;
 
-        if(profile.isDemo()) mcArguments += " --demo";
+        if (profile.isDemo()) mcArguments += " --demo";
+        if (localSingleplayer) mcArguments += " --disableMultiplayer";
 
         return JSONUtils.insertJSONValueList(splitAndFilterEmpty(mcArguments), varArgMap);
     }

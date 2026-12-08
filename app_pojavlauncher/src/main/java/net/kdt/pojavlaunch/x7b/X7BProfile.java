@@ -3,7 +3,9 @@ package net.kdt.pojavlaunch.x7b;
 import android.content.Context;
 import android.util.AtomicFile;
 
+import net.kdt.pojavlaunch.PojavProfile;
 import net.kdt.pojavlaunch.Tools;
+import net.kdt.pojavlaunch.value.MinecraftAccount;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
 import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles;
 import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;
@@ -57,6 +59,20 @@ public final class X7BProfile {
 
     public static boolean matches(MinecraftProfile profile) {
         return profile != null && VERSION.equals(profile.lastVersionId) && DIRECTORY.equals(profile.gameDir);
+    }
+
+    public static boolean isVerifiedOwner(MinecraftAccount account) {
+        return account != null && account.isMicrosoft && !account.isDemo()
+                && account.accessToken != null && !account.accessToken.isEmpty() && !account.isLocal()
+                && account.profileId != null && account.profileId.matches("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+                && !"00000000-0000-0000-0000-000000000000".equals(account.profileId);
+    }
+
+    public static boolean hasVerifiedOwner() {
+        for (MinecraftAccount account : PojavProfile.getAllProfiles()) {
+            if (isVerifiedOwner(account)) return true;
+        }
+        return false;
     }
 
     public static boolean isHonorX7b() {

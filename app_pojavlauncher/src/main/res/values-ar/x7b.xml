@@ -21,4 +21,6 @@
     <string name="x7b_login_network_error">تعذّر الوصول إلى خادم تسجيل الدخول. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="x7b_login_retry">حاول مرة أخرى</string>
     <string name="x7b_minecraft_services_denied">رفضت خدمات ماينكرافت طلب الدخول. تحقق من أن معرّف تطبيق اللانشر مصرح له.</string>
+    <string name="x7b_local_username">اسم مستخدم محلي</string>
+    <string name="x7b_local_requires_owner">سجّل الدخول مرة واحدة بحساب يملك ماينكرافت جافا، وثبّت اللعبة وشغّلها. بعدها تقدر تستخدم اسمًا محليًا للعب الفردي.</string>
 </resources>

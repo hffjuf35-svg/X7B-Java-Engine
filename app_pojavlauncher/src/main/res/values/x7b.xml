@@ -21,4 +21,6 @@
     <string name="x7b_login_network_error">Microsoft sign-in could not reach the server. Check your connection and try again.</string>
     <string name="x7b_login_retry">Try again</string>
     <string name="x7b_minecraft_services_denied">Minecraft Services denied the sign-in request. Check that this launcher has an approved Microsoft application ID.</string>
+    <string name="x7b_local_username">Local username</string>
+    <string name="x7b_local_requires_owner">Sign in once with a Microsoft account that owns Minecraft Java Edition, then install and launch the game. You can use a local username for singleplayer after that.</string>
 </resources>
