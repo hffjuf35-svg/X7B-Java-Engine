@@ -1,0 +1,20 @@
+<resources>
+    <string name="x7b_setup">إعداد أداء X7B</string>
+    <string name="x7b_options">ماينكرافت جافا 1.20.1</string>
+    <string name="x7b_preparing">جارٍ التحقق من ملفات التشغيل…</string>
+    <string name="x7b_ready">ملف X7B جاهز. اضغط تشغيل.</string>
+    <string name="x7b_storage">وفّر 1.5 غيغابايت على الأقل لإعداد اللعبة.</string>
+    <string name="x7b_microsoft_unconfigured">تحتاج هذه النسخة إلى معرّف تطبيق مايكروسوفت مصرح به.</string>
+    <string-array name="x7b_profiles">
+        <item>خفيف جدًا · 50% · 30 إطارًا</item>
+        <item>متوازن · 65% · 45 إطارًا</item>
+        <item>جودة · 80% · 60 إطارًا</item>
+        <item>أداء ذكي · 65% · حتى 45 إطارًا</item>
+    </string-array>
+    <string-array name="x7b_choices">
+        <item>إضافة X7B Performance Engine</item>
+        <item>إضافات Lithium وFerriteCore وModernFix</item>
+        <item>إظهار قياسات الأداء وتسجيلها محليًا</item>
+        <item>تطبيق إعدادات الرسومات والمحاكاة المختارة على الملف الحالي</item>
+    </string-array>
+</resources>

@@ -1,0 +1,20 @@
+<resources>
+    <string name="x7b_setup">X7B performance setup</string>
+    <string name="x7b_options">Minecraft Java 1.20.1</string>
+    <string name="x7b_preparing">Verifying profile files…</string>
+    <string name="x7b_ready">X7B profile ready. Press Play.</string>
+    <string name="x7b_storage">Free at least 1.5 GB to set up Minecraft.</string>
+    <string name="x7b_microsoft_unconfigured">This build needs an authorized Microsoft OAuth client ID.</string>
+    <string-array name="x7b_profiles">
+        <item>Ultra Lite · 50% · 30 FPS</item>
+        <item>Balanced · 65% · 45 FPS</item>
+        <item>Quality · 80% · 60 FPS</item>
+        <item>Smart Performance · 65% · up to 45 FPS</item>
+    </string-array>
+    <string-array name="x7b_choices">
+        <item>X7B Performance Engine</item>
+        <item>Lithium, FerriteCore and ModernFix</item>
+        <item>Benchmark overlay and local samples</item>
+        <item>Replace existing graphics and simulation settings with the selected preset</item>
+    </string-array>
+</resources>

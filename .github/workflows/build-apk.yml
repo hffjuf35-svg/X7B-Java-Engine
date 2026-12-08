@@ -1,0 +1,106 @@
+name: Build X7B Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing x7b-v tag to publish (optional)
+        type: string
+  push:
+    branches: [x7b-performance]
+    tags: [x7b-v*]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      X7B_MICROSOFT_CLIENT_ID: ${{ vars.X7B_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11'
+      - name: Install Android toolchain
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;27.3.13750724'
+      - name: Prepare pinned Android Java 17
+        run: bash scripts/prepare-x7b-assets.sh
+      - name: Test and build Fabric mod
+        run: |
+          gradle -p x7b-engine build
+          asset_dir=app_pojavlauncher/src/main/assets/x7b
+          cp x7b-engine/build/libs/x7b-performance-engine-0.1.0.jar "$asset_dir/"
+          sha256sum "$asset_dir/x7b-performance-engine-0.1.0.jar" | cut -d ' ' -f 1 > "$asset_dir/x7b-performance-engine-0.1.0.jar.sha256"
+      - name: Build Android ARM64 debug APK
+        run: |
+          bash scripts/languagelist_updater.sh
+          gradle :app_pojavlauncher:assembleDebug
+          mkdir dist
+          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk dist/X7B-Java-Engine-arm64-debug.apk
+          cp x7b-engine/build/libs/x7b-performance-engine-0.1.0.jar dist/X7B-Performance-Engine.jar
+          cp CHANGELOG.md dist/
+      - name: Build signed release if configured
+        env:
+          KEYSTORE_BASE64: ${{ secrets.X7B_KEYSTORE_BASE64 }}
+          X7B_KEYSTORE_PASSWORD: ${{ secrets.X7B_KEYSTORE_PASSWORD }}
+          X7B_KEY_ALIAS: ${{ secrets.X7B_KEY_ALIAS }}
+          X7B_KEY_PASSWORD: ${{ secrets.X7B_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then exit 0; fi
+          : "${X7B_MICROSOFT_CLIENT_ID:?Approved X7B Microsoft OAuth client ID required for release}"
+          : "${X7B_KEYSTORE_PASSWORD:?}" "${X7B_KEY_ALIAS:?}" "${X7B_KEY_PASSWORD:?}"
+          export X7B_KEYSTORE_PATH="$RUNNER_TEMP/x7b-release.jks"
+          trap 'rm -f "$X7B_KEYSTORE_PATH"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$X7B_KEYSTORE_PATH"
+          gradle :app_pojavlauncher:assembleRelease
+          cp app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk dist/X7B-Java-Engine-arm64-release.apk
+      - name: Verify APK signatures, ARM64 and required assets
+        run: |
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk"
+            python3 scripts/verify-x7b-apk.py "$apk"
+          done
+          (cd dist && sha256sum *.apk *.jar > SHA256SUMS.txt && wc -c *.apk)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X7B-Java-Engine-arm64
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/x7b-v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag || github.ref_name }}
+      X7B_MICROSOFT_CLIENT_ID: ${{ vars.X7B_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: X7B-Java-Engine-arm64
+          path: dist
+      - name: Publish verified files
+        run: |
+          : "${X7B_MICROSOFT_CLIENT_ID:?Approved X7B Microsoft OAuth client ID required for publishing}"
+          [[ "$TAG" =~ ^x7b-v[0-9]+\.[0-9]+\.[0-9]+([.-][[:alnum:].-]+)?$ ]]
+          tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          test "$tag_commit" = "$GITHUB_SHA"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "X7B Java Engine ${TAG#x7b-}" \
+            --notes "Install the ARM64 APK, sign in with a Microsoft account that owns Minecraft Java Edition, open X7B performance setup and press Play. Debug builds use a runner-managed test key and may require a clean installation for updates. Keep backups of worlds before changing APK variants." \
+            dist/*

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "x7b_engine",
+  "version": "0.1.0",
+  "name": "X7B Performance Engine",
+  "environment": "client",
+  "license": "LGPL-3.0-only",
+  "mixins": ["x7b_engine.mixins.json"],
+  "depends": {"fabricloader": ">=0.16.14", "minecraft": "1.20.1", "java": ">=17"}
+}

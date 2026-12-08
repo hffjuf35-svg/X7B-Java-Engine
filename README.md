@@ -1,3 +1,12 @@
+# X7B Java Engine
+
+Development fork of [Amethyst Android](https://github.com/AngelAuraMC/Amethyst-Android), pinned to its [1.1.7 snapshot](https://github.com/AngelAuraMC/Amethyst-Android/tree/56194e3d317a407c452dfc243722877bf552cf83). Target **Minecraft Java Edition 1.20.1**, **Fabric 0.16.14**, **Java 17** and **HONOR X7b ARM64**. Performance on the target device remains unmeasured.
+
+When a playable APK is available, install it on Android, sign in with a Microsoft account that owns Minecraft Java Edition, select **X7B performance setup**, choose **Balanced** or **Ultra Lite**, and press **Play**. Set the resolution scale in Video settings and the FPS cap in the game’s Video Settings. The launcher downloads the game through the existing Amethyst download flow. All bundled software is launcher/runtime code or an independently authored mod.
+
+Read [BUILD.md](BUILD.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Upstream project information follows.
+
+---
 <h1 align="center">Angel Aura Amethyst</h1>
 
 <img src="https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/app_pojavlauncher/src/main/assets/amethyst.png" align="left" width="130" height="130" alt="Amethyst logo">

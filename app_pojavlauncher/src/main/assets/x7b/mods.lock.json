@@ -1,0 +1,32 @@
+[
+  {
+    "project": "lithium",
+    "id": "ZSNsJrPI",
+    "version": "mc1.20.1-0.11.2",
+    "file": "lithium-fabric-mc1.20.1-0.11.2.jar",
+    "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/ZSNsJrPI/lithium-fabric-mc1.20.1-0.11.2.jar",
+    "sha512": "d1b5c90ba8b4879814df7fbf6e67412febbb2870e8131858c211130e9b5546e86b213b768b912fc7a2efa37831ad91caf28d6d71ba972274618ffd59937e5d0d",
+    "sha256": "a0c595355d680e0c87bf8eaebafedff6900d4e771a8d6894ee6d2d4374de8df9",
+    "dependencies": []
+  },
+  {
+    "project": "ferrite-core",
+    "id": "unerR5MN",
+    "version": "6.0.1",
+    "file": "ferritecore-6.0.1-fabric.jar",
+    "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/unerR5MN/ferritecore-6.0.1-fabric.jar",
+    "sha512": "9b7dc686bfa7937815d88c7bbc6908857cd6646b05e7a96ddbdcada328a385bd4ba056532cd1d7df9d2d7f4265fd48bd49ff683f217f6d4e817177b87f6bc457",
+    "sha256": "c7ba1118a05b2da900d1c369fbe1017a3e3ec3cafe5e51398b851279b9becf24",
+    "dependencies": []
+  },
+  {
+    "project": "modernfix",
+    "id": "rPmgLeZC",
+    "version": "5.25.2+mc1.20.1",
+    "file": "modernfix-fabric-5.25.2+mc1.20.1.jar",
+    "url": "https://cdn.modrinth.com/data/nmDcB62a/versions/rPmgLeZC/modernfix-fabric-5.25.2%2Bmc1.20.1.jar",
+    "sha512": "878e39d182767ffd08ad6a3539fae780739129db133abe02b9b73dc3df6e1ac9ddbe509620356b0aae5e7bfbed535d0e18741703334317a16fefef820269da2d",
+    "sha256": "5c1f852046e62a17056bb6b571164e61644076c5eb9029c92b31e337cc62c0d9",
+    "dependencies": []
+  }
+]

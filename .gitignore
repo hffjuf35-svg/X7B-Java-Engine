@@ -14,3 +14,9 @@ app_pojavlauncher/.cxx/
 /jre_lwjgl3glfw/**/build/
 /jre_lwjgl3glfw/**/.gradle/
 /app_pojavlauncher/curseforge_key.txt
+
+# X7B generated build inputs
+/app_pojavlauncher/src/main/assets/x7b/*.tar.xz
+/app_pojavlauncher/src/main/assets/x7b/*.jar
+/app_pojavlauncher/src/main/assets/x7b/*.jar.sha256
+/dist/

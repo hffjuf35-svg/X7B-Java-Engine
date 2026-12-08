@@ -151,6 +151,9 @@ public class LauncherPreferences {
      * @return The best default value found.
      */
     private static int findBestRAMAllocation(Context ctx){
+        if (!is32BitsDevice() && net.kdt.pojavlaunch.x7b.X7BProfile.isHonorX7b()) {
+            return net.kdt.pojavlaunch.x7b.X7BProfile.defaultHeap(ctx);
+        }
         int deviceRam = Tools.getTotalDeviceMemory(ctx);
         if (deviceRam < 1024) return 296;
         if (deviceRam < 1536) return 448;
@@ -169,6 +172,7 @@ public class LauncherPreferences {
     /// Some devices are shipped with a ridiculously high resolution, which can cause performance issues
     /// This function will try to find a resolution that is good enough for the device
     private static int findBestResolution(Context context, boolean isDevicePowerful) {
+        if (net.kdt.pojavlaunch.x7b.X7BProfile.isHonorX7b()) return 65;
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         int minSide = Math.min(metrics.widthPixels, metrics.heightPixels);
         int targetSide = isDevicePowerful ? 1080 : 720;

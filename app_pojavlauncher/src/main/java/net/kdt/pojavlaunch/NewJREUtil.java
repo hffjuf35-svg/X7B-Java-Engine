@@ -87,6 +87,21 @@ public class NewJREUtil {
         LauncherProfiles.load();
         AssetManager assetManager = activity.getAssets();
         MinecraftProfile minecraftProfile = LauncherProfiles.getCurrentProfile();
+        if (net.kdt.pojavlaunch.x7b.X7BProfile.matches(minecraftProfile)) {
+            Runtime installed = MultiRTUtils.forceReread("External-17");
+            if (installed.javaVersion != 17) {
+                try (java.io.InputStream archive = assetManager.open("x7b/jre17-android-arm64.tar.xz")) {
+                    MultiRTUtils.installRuntimeNamed(NATIVE_LIB_DIR, archive, "External-17");
+                    MultiRTUtils.postPrepare("External-17");
+                } catch (IOException e) {
+                    Log.e("X7B", "Packaged Java 17 installation failed", e);
+                    return false;
+                }
+            }
+            minecraftProfile.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + "External-17";
+            LauncherProfiles.write();
+            return MultiRTUtils.forceReread("External-17").javaVersion == 17;
+        }
         String profileRuntime = Tools.getSelectedRuntime(minecraftProfile);
         Runtime runtime = MultiRTUtils.read(profileRuntime);
         // Partly trust the user with his own selection, if the game can even try to run in this case

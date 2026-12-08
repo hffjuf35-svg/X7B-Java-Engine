@@ -5,10 +5,16 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import net.kdt.pojavlaunch.BuildConfig;
+import net.kdt.pojavlaunch.authenticator.microsoft.MicrosoftBackgroundLogin;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -25,6 +31,8 @@ import net.kdt.pojavlaunch.extra.ExtraCore;
 public class MicrosoftLoginFragment extends Fragment {
     public static final String TAG = "MICROSOFT_LOGIN_FRAGMENT";
     private WebView mWebview;
+    private String oauthState;
+    private String verifier;
     // Technically the client is blank (or there is none) when the fragment is initialized
     private boolean mBlankClient = true;
 
@@ -32,7 +40,11 @@ public class MicrosoftLoginFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         mWebview = (WebView) inflater.inflate(R.layout.fragment_microsoft_login, container, false);
         setWebViewSettings();
-        if(savedInstanceState == null) startNewSession();
+        if (savedInstanceState != null) {
+            oauthState = savedInstanceState.getString("x7b_oauth_state");
+            verifier = savedInstanceState.getString("x7b_pkce");
+        }
+        if (oauthState == null || verifier == null) startNewSession();
         else restoreWebViewState(savedInstanceState);
         return mWebview;
     }
@@ -49,17 +61,40 @@ public class MicrosoftLoginFragment extends Fragment {
     }
 
     private void startNewSession() {
-        CookieManager.getInstance().removeAllCookies((b)->{
-            mWebview.clearHistory();
-            mWebview.clearCache(true);
-            mWebview.clearFormData();
-            mWebview.clearHistory();
-            mWebview.loadUrl("https://login.live.com/oauth20_authorize.srf" +
-                    "?client_id=00000000402b5328" +
-                    "&response_type=code" +
-                    "&scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL" +
-                    "&redirect_url=https%3A%2F%2Flogin.live.com%2Foauth20_desktop.srf");
-        });
+        if (BuildConfig.X7B_MICROSOFT_CLIENT_ID.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.x7b_microsoft_unconfigured, Toast.LENGTH_LONG).show();
+            return;
+        }
+        oauthState = randomUrlSafe();
+        verifier = randomUrlSafe();
+        String challenge;
+        try {
+            challenge = urlSafe(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        Uri login = Uri.parse("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize")
+                .buildUpon()
+                .appendQueryParameter("client_id", BuildConfig.X7B_MICROSOFT_CLIENT_ID)
+                .appendQueryParameter("response_type", "code")
+                .appendQueryParameter("scope", MicrosoftBackgroundLogin.OAUTH_SCOPE)
+                .appendQueryParameter("redirect_uri", MicrosoftBackgroundLogin.OAUTH_REDIRECT)
+                .appendQueryParameter("state", oauthState)
+                .appendQueryParameter("code_challenge", challenge)
+                .appendQueryParameter("code_challenge_method", "S256")
+                .appendQueryParameter("prompt", "select_account")
+                .build();
+        mWebview.loadUrl(login.toString());
+    }
+
+    private static String randomUrlSafe() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return urlSafe(bytes);
+    }
+
+    private static String urlSafe(byte[] bytes) {
+        return Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
     }
 
     private void restoreWebViewState(Bundle savedInstanceState) {
@@ -90,6 +125,8 @@ public class MicrosoftLoginFragment extends Fragment {
         // (it was the earliest lifecycle call actually invoked in this case)
         mBlankClient = true;
         super.onSaveInstanceState(outState);
+        outState.putString("x7b_oauth_state", oauthState);
+        outState.putString("x7b_pkce", verifier);
         mWebview.saveState(outState);
     }
 
@@ -102,12 +139,24 @@ public class MicrosoftLoginFragment extends Fragment {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, String url) {
-            if(url.startsWith("ms-xal-00000000402b5328")) {
-                // Should be captured by the activity to kill the fragment and get
-                ExtraCore.setValue(ExtraConstants.MICROSOFT_LOGIN_TODO, Uri.parse(url));
-                Toast.makeText(view.getContext(), "Login started !", Toast.LENGTH_SHORT).show();
-                Tools.backToMainMenu(requireActivity());
-
+            Uri callback = Uri.parse(url);
+            Uri redirect = Uri.parse(MicrosoftBackgroundLogin.OAUTH_REDIRECT);
+            if ("https".equals(callback.getScheme()) && redirect.getAuthority().equals(callback.getAuthority())
+                    && redirect.getPath().equals(callback.getPath())) {
+                String code = callback.getQueryParameter("code");
+                if (oauthState != null && oauthState.equals(callback.getQueryParameter("state"))
+                        && verifier != null && code != null && !code.isEmpty()) {
+                    String oneUseVerifier = verifier;
+                    oauthState = null;
+                    verifier = null;
+                    ExtraCore.setValue(ExtraConstants.MICROSOFT_LOGIN_TODO, new Uri.Builder()
+                            .scheme("x7b").authority("oauth")
+                            .appendQueryParameter("code", code)
+                            .appendQueryParameter("verifier", oneUseVerifier).build());
+                    Tools.backToMainMenu(requireActivity());
+                } else {
+                    Toast.makeText(view.getContext(), R.string.global_error, Toast.LENGTH_LONG).show();
+                }
                 return true;
             }
 
