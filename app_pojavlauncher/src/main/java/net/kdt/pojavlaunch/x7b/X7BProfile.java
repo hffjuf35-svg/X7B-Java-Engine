@@ -166,7 +166,7 @@ public final class X7BProfile {
 
     private static void installAsset(Context context, String asset, File output, String digestAsset) throws Exception {
         String digest = readAssetText(context, digestAsset).trim();
-        if (matchesDigest(output, digest)) return;
+        if (reuseVerified(output, digest)) return;
         try (InputStream stream = context.getAssets().open("x7b/" + asset)) {
             writeVerified(stream, output, digest);
         }
@@ -174,7 +174,7 @@ public final class X7BProfile {
 
     private static void installDownload(JSONObject file, File output) throws Exception {
         String digest = file.getString("sha256");
-        if (matchesDigest(output, digest)) return;
+        if (reuseVerified(output, digest)) return;
         URL url = new URL(file.getString("url"));
         if (!"https".equals(url.getProtocol()) || !"cdn.modrinth.com".equals(url.getHost())) {
             throw new IOException("Unexpected mod download host");
@@ -194,6 +194,14 @@ public final class X7BProfile {
         try (InputStream stream = context.getAssets().open("x7b/" + asset)) {
             return Tools.read(stream);
         }
+    }
+
+    private static boolean reuseVerified(File file, String expected) throws Exception {
+        if (matchesDigest(file, expected)) return true;
+        File disabled = new File(file.getParentFile(), file.getName() + ".disabled");
+        if (!matchesDigest(disabled, expected)) return false;
+        if (!disabled.renameTo(file)) throw new IOException("Cannot re-enable " + file.getName());
+        return true;
     }
 
     private static boolean matchesDigest(File file, String expected) throws Exception {

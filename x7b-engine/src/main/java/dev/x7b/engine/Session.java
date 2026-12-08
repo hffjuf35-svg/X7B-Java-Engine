@@ -9,6 +9,7 @@ public final class Session {
     private static final boolean SMART = Boolean.getBoolean("x7b.smart");
     private static final boolean OVERLAY = Boolean.getBoolean("x7b.overlay");
     private static final String TELEMETRY_PATH = System.getProperty("x7b.telemetry", "");
+    private static final String MEMORY_PATH = System.getProperty("x7b.memory", "");
     private static final FrameTimes TIMES = new FrameTimes();
     private static final FrameBudget BUDGET = new FrameBudget();
     private static final Runtime JVM = Runtime.getRuntime();
@@ -17,6 +18,8 @@ public final class Session {
     private static long lastSample;
     private static long lastBenchmark;
     private static String status = "";
+    private static String memoryStatus = "";
+    private static Memory memory = Memory.UNAVAILABLE;
     private static int thermal = -1;
     private static int cap = 60;
     private static int userLimit = 60;
@@ -50,11 +53,16 @@ public final class Session {
                     "%.0f FPS | 1%% low %.0f | frame %.1f ms | heap %d MiB | thermal %s",
                     snapshot.fps(), snapshot.lowFps(), snapshot.latestMs(), heap,
                     thermal < 0 ? "Unavailable" : Integer.toString(thermal));
+            memory = readMemory();
+            memoryStatus = String.format(Locale.ROOT, "PSS %s | native %s | GPU load Unavailable",
+                    memory.pssMiB < 0 ? "Unavailable" : memory.pssMiB + " MiB",
+                    memory.nativeMiB < 0 ? "Unavailable" : memory.nativeMiB + " MiB");
             if (snapshot.samples() >= 60 && now - lastBenchmark >= 10_000_000_000L) {
                 lastBenchmark = now;
                 LOG.log(System.Logger.Level.INFO,
-                        String.format(Locale.ROOT, "X7B_SAMPLE fps=%.2f low=%.2f p95_ms=%.2f heap_mib=%d thermal=%d cap=%d",
-                                snapshot.fps(), snapshot.lowFps(), snapshot.p95Ms(), heap, thermal, cap));
+                        String.format(Locale.ROOT, "X7B_SAMPLE fps=%.2f low=%.2f p95_ms=%.2f heap_mib=%d thermal=%d cap=%d pss_mib=%d native_mib=%d low_memory=%d",
+                                snapshot.fps(), snapshot.lowFps(), snapshot.p95Ms(), heap, thermal, cap,
+                                memory.pssMiB, memory.nativeMiB, memory.low));
             }
         }
     }
@@ -66,6 +74,26 @@ public final class Session {
 
     public static String overlay() {
         return OVERLAY && active ? status : "";
+    }
+
+    public static String memoryOverlay() {
+        return OVERLAY && active ? memoryStatus : "";
+    }
+
+    private record Memory(long pssMiB, long nativeMiB, int low) {
+        static final Memory UNAVAILABLE = new Memory(-1, -1, -1);
+    }
+
+    private static Memory readMemory() {
+        if (MEMORY_PATH.isEmpty()) return Memory.UNAVAILABLE;
+        try {
+            String[] values = Files.readString(Path.of(MEMORY_PATH)).trim().split(" ");
+            if (values.length != 3) return Memory.UNAVAILABLE;
+            return new Memory(Long.parseLong(values[0]) / 1024,
+                    Long.parseLong(values[1]) / 1_048_576, Integer.parseInt(values[2]));
+        } catch (IOException | IllegalArgumentException e) {
+            return Memory.UNAVAILABLE;
+        }
     }
 
     private static int readThermal() {

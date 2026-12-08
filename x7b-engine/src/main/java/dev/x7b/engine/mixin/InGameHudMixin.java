@@ -16,6 +16,7 @@ abstract class InGameHudMixin {
         String status = Session.overlay();
         if (!status.isEmpty()) {
             draw.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, status, 4, 4, 0xFFFFFF);
+            draw.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Session.memoryOverlay(), 4, 15, 0xFFFFFF);
         }
     }
 }

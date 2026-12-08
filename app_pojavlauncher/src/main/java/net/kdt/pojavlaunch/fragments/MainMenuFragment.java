@@ -34,6 +34,7 @@ import net.kdt.pojavlaunch.progresskeeper.ProgressKeeper;
 import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles;
 import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;
 
+import net.kdt.pojavlaunch.x7b.X7BProfile;
 import java.io.File;
 import java.util.List;
 
@@ -59,7 +60,8 @@ public class MainMenuFragment extends Fragment {
         Button mPlayButton = view.findViewById(R.id.play_button);
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
 
-        mNewsButton.setOnClickListener(v -> Tools.openURL(requireActivity(), Tools.URL_HOME));
+        mNewsButton.setText(R.string.x7b_setup);
+        mNewsButton.setOnClickListener(v -> showPerformanceSetup(mNewsButton));
         mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         if (hasOnlineProfile()) {
@@ -101,6 +103,56 @@ public class MainMenuFragment extends Fragment {
             Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;
         });
+    }
+
+    private void showPerformanceSetup(Button button) {
+        if (!hasOnlineProfile() || Tools.isDemoProfile(requireContext()) || Tools.isLocalProfile(requireContext())) {
+            new AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.feature_requires_java_account)
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        if (ProgressKeeper.getTaskCount() != 0 || !button.isEnabled()) return;
+        final androidx.fragment.app.FragmentActivity activity = requireActivity();
+        final boolean[] choices = {true, true, false, false};
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.x7b_options)
+                .setMultiChoiceItems(R.array.x7b_choices, choices, (dialog, which, enabled) -> choices[which] = enabled)
+                .setPositiveButton(android.R.string.ok, (dialog, result) ->
+                        new AlertDialog.Builder(activity).setTitle(R.string.x7b_setup)
+                                .setItems(R.array.x7b_profiles, (profiles, index) -> {
+                                    button.setEnabled(false);
+                                    button.setText(R.string.x7b_preparing);
+                                    net.kdt.pojavlaunch.PojavApplication.sExecutorService.execute(() -> {
+                                        String error = null;
+                                        try {
+                                            X7BProfile.install(activity.getApplicationContext(),
+                                                    X7BProfile.Mode.values()[index], choices[0], choices[1],
+                                                    choices[2], choices[3]);
+                                        } catch (Exception e) {
+                                            android.util.Log.w("X7B", "Profile installation failed", e);
+                                            error = e.getLocalizedMessage();
+                                            if (error == null) error = e.getClass().getSimpleName();
+                                        }
+                                        String message = error;
+                                        runOnUiThread(() -> {
+                                            if (!isAdded() || getView() == null) return;
+                                            button.setEnabled(true);
+                                            button.setText(R.string.x7b_setup);
+                                            if (message == null) {
+                                                LauncherPreferences.loadPreferences(activity);
+                                                mVersionSpinner.reloadProfiles();
+                                                int selected = mVersionSpinner.getProfileAdapter()
+                                                        .resolveProfileIndex(X7BProfile.PROFILE_ID);
+                                                if (selected >= 0) mVersionSpinner.setProfileSelection(selected);
+                                            }
+                                            Toast.makeText(activity, message == null
+                                                    ? activity.getString(R.string.x7b_ready) : message,
+                                                    Toast.LENGTH_LONG).show();
+                                        });
+                                    });
+                                }).setNegativeButton(android.R.string.cancel, null).show())
+                .setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private File getCurrentProfileDirectory() {

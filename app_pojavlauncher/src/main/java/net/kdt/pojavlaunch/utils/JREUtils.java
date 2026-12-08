@@ -530,7 +530,17 @@ public class JREUtils {
             Log.e("RENDER_LIBRARY","Failed to load renderer " + renderLibrary + ". Falling back to Krypton Wrapper");
             LOCAL_RENDERER = "opengles2";
             renderLibrary = "libng_gl4es.so";
-            dlopen(NATIVE_LIB_DIR + "/libng_gl4es.so");
+            try {
+                Os.setenv("AMETHYST_RENDERER", LOCAL_RENDERER, true);
+                Os.setenv("LIBGL_ES", "2", true);
+                Os.unsetenv("POJAVEXEC_EGL");
+                Os.unsetenv("SDL_EGL_LIBRARY");
+            } catch (ErrnoException e) {
+                throw new IllegalStateException("Could not reset the renderer environment", e);
+            }
+            if (!dlopen(NATIVE_LIB_DIR + "/" + renderLibrary) && !dlopen(renderLibrary)) {
+                throw new IllegalStateException("Fallback rendering library failed to load: " + renderLibrary);
+            }
         }
         return renderLibrary;
     }
